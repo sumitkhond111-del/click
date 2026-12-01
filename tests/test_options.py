@@ -1199,6 +1199,35 @@ def test_missing_envvar_sequence(runner, envvar, expected):
     assert f"Error: Missing option {expected}." in result.output
 
 
+def test_missing_envvar_auto_prefix(runner):
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--port", type=int, required=True, show_envvar=True)
+    def cli(port):
+        click.echo(f"port={port}")
+
+    result = runner.invoke(cli)
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+
+    result = runner.invoke(cli, ["--port", "not-an-int"])
+    assert result.exit_code == 2
+    assert (
+        "Invalid value for '--port' (env var: 'MYAPP_PORT'):"
+        " 'not-an-int' is not a valid integer." in result.output
+    )
+
+    opt_no_auto = click.Option(
+        ["--port"], show_envvar=True, required=True, allow_from_autoenv=False
+    )
+    result = runner.invoke(
+        click.Command("cli", params=[opt_no_auto]),
+        auto_envvar_prefix="MYAPP",
+    )
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port'." in result.output
+    assert "MYAPP_PORT" not in result.output
+
+
 def test_case_insensitive_choice(runner):
     @click.command()
     @click.option("--foo", type=click.Choice(["Orange", "Apple"], case_sensitive=False))
